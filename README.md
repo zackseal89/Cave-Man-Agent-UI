@@ -1,36 +1,52 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 🦴 Caveman Compressor — UI
 
-## Getting Started
+Next.js 16 frontend for the [Caveman Agent](https://github.com/zackseal89/Cave-Man-Agent-ADK-) — an ADK agent deployed to Vertex AI Agent Runtime that compresses verbose text into terse caveman-speak.
 
-First, run the development server:
+> *"We need to leverage core competencies to synergize cross-functional teams."*
+> → **"Use best skill. Team join. Value grow."**
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## Stack
+
+- **Next.js 16** App Router + Turbopack, TypeScript, Tailwind CSS v4
+- **google-auth-library** for Bearer-token auth against Vertex AI
+- **Server-side SSE proxy** — credentials never leave the server
+- **Backend:** [Vertex AI Agent Runtime](https://cloud.google.com/vertex-ai/generative-ai/docs/agent-runtime) (Reasoning Engine `4108783143777992704`, project `gen-lang-client-0209203950`)
+
+## Architecture
+
+```
+Browser  ──►  /api/session   ──►  Agent Runtime :query  (async_create_session)
+Browser  ──►  /api/chat (SSE) ──►  Agent Runtime :streamQuery  (async_stream_query)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The chat route proxies the upstream stream, parses ADK event JSON, and forwards `text` deltas to the browser as SSE.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Local Development
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+gcloud auth application-default login   # one-time
+npm install
+npm run dev
+```
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Open [http://localhost:3000](http://localhost:3000).
 
 ## Deploy on Vercel
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+1. Create a service account in the GCP project with role `roles/aiplatform.user`
+2. Download a JSON key
+3. In Vercel project settings → Environment Variables, add:
+   - **Name:** `GOOGLE_SA_KEY`
+   - **Value:** paste the full JSON contents of the key file (single line)
+4. Push to GitHub and import the repo in Vercel — that's it.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+The auth helper at `lib/auth.ts` automatically uses `GOOGLE_SA_KEY` when present, and falls back to local ADC otherwise.
+
+## Files
+
+| Path | Purpose |
+|---|---|
+| `app/page.tsx` | Caveman-themed chat UI with streaming output |
+| `app/api/session/route.ts` | Creates an Agent Runtime session |
+| `app/api/chat/route.ts` | SSE proxy that streams the agent response |
+| `lib/auth.ts` | Auth helper — works on both Vercel and local |
